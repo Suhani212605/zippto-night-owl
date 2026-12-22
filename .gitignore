@@ -1,0 +1,11 @@
+# The dataset is not redistributed with this repository (see data/README.md)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+.streamlit/secrets.toml

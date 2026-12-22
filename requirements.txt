@@ -1,0 +1,12 @@
+# Versions the project was tested with (Python 3.13; needs 3.12 or newer)
+pandas==3.0.5
+numpy==2.5.3
+scipy==1.18.1
+pyarrow==26.0.1
+duckdb==2.0.1
+streamlit==1.69.0
+plotly==7.2.0
+matplotlib==3.11.2
+reportlab==5.0.1
+pytest==9.1.1
+jupyter
