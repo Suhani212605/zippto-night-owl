@@ -1,0 +1,3 @@
+experiment_group,customers,pre_orders_per_customer,pre_gmv_per_customer,tenure_days
+control,20902,3.4141,1972.91,256.57
+free_delivery,21098,3.4076,1961.78,253.62

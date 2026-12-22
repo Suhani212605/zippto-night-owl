@@ -1,0 +1,3 @@
+experiment_group,customers,conversion_pct,night_orders_per_customer,night_aov,cm_per_order_before_store,night_cm_per_customer
+control,20902,21.18,0.6501,474.54,61.99,40.3
+free_delivery,21098,21.53,0.7467,475.54,37.26,27.82

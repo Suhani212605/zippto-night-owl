@@ -1,0 +1,9 @@
+city,period,orders,net_revenue,rider_cost,night_store_cost,cm_per_order,total_contribution
+Bengaluru,Day,48679,138.8,34.81,0.0,96.98,4721095.0
+Bengaluru,Night,10070,114.39,58.0,51.16,-1.77,-17816.0
+Gurugram,Day,25770,139.44,34.81,0.0,97.63,2515802.0
+Gurugram,Night,5239,112.68,58.0,98.34,-50.65,-265380.0
+Hyderabad,Day,25581,138.94,34.8,0.0,97.14,2484849.0
+Hyderabad,Night,5061,114.65,58.0,101.8,-52.14,-263896.0
+Mumbai,Day,44353,138.96,34.82,0.0,97.14,4308567.0
+Mumbai,Night,8973,113.01,58.0,57.42,-9.41,-84422.0

@@ -1,0 +1,3 @@
+period,orders,gmv,discount,delivery_fee,net_revenue,rider_cost,packaging,night_store_cost,cm_per_order,total_contribution
+Day,144383,575.3,11.73,15.0,138.99,34.81,7.0,0.0,97.17,14030314.0
+Night,29343,475.08,10.84,11.58,113.71,58.0,7.0,70.23,-21.52,-631513.0
