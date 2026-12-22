@@ -1,4 +1,5 @@
 """Zippto Night Owl dashboard.   Run from the project root:  streamlit run dashboard/app.py"""
+import re
 import sys
 from pathlib import Path
 
@@ -10,28 +11,85 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from zippto import analysis, ask, config as C, experiment, forecast, metrics  # noqa: E402
 
-DAY, NIGHT = "#6366f1", "#f97316"
+DAY, NIGHT = "#4169e1", "#7952d6"
 PERIOD_COLORS = {"Day": DAY, "Night": NIGHT}
 GROUP_COLORS = {"control": "#6a4ce2", "free_delivery": "#00a888"}
 GROUP_LABELS = {"control": "Control", "free_delivery": "Free delivery"}
 
 st.set_page_config(page_title="Zippto Night Owl", layout="wide")
-st.markdown("""<style>
-.stApp {background: linear-gradient(180deg,#eef2ff 0%,#fdf4ff 45%,#fff7ed 100%);}
-[data-testid="stSidebar"] {background: linear-gradient(180deg,#e0e7ff,#fae8ff);}
-h1 {background: linear-gradient(90deg,#312e81,#7c3aed,#db2777,#ea580c); color:#fff !important;
-    padding: 1.1rem 1.5rem !important; border-radius: 18px;}
-[data-testid="stMetric"] {border-radius:16px; padding:14px 16px; box-shadow:0 6px 16px rgba(49,46,129,.18);}
-[data-testid="stMetric"] * {color:#fff !important;}
-[data-testid="stColumn"]:nth-of-type(6n+1) [data-testid="stMetric"] {background:#4f46e5;}
-[data-testid="stColumn"]:nth-of-type(6n+2) [data-testid="stMetric"] {background:#7c3aed;}
-[data-testid="stColumn"]:nth-of-type(6n+3) [data-testid="stMetric"] {background:#db2777;}
-[data-testid="stColumn"]:nth-of-type(6n+4) [data-testid="stMetric"] {background:#c2410c;}
-[data-testid="stColumn"]:nth-of-type(6n+5) [data-testid="stMetric"] {background:#0f766e;}
-[data-testid="stColumn"]:nth-of-type(6n) [data-testid="stMetric"] {background:#1d4ed8;}
-button[data-baseweb="tab"] {background:#fff; border-radius:999px; padding:0 14px;}
-button[data-baseweb="tab"][aria-selected="true"] {background:#ede9fe;}
+DARK = st.session_state.get("dark", False)
+BG, CARD, SIDE, INK, MUTED, LINE = (("#0b1020", "#151b30", "#10162a", "#f4f6ff", "#a3adc9", "#27304d") if DARK
+                                    else ("#f5f7fb", "#ffffff", "#eef0fa", "#1a2340", "#5d6785", "#e4e8f2"))
+BLUE, PURPLE, TEAL = ("#38bdf8", "#a78bfa", "#2dd4bf") if DARK else ("#4169e1", "#7952d6", "#0f9d94")
+GOOD, BAD = ("#4ade80", "#f87171") if DARK else ("#15803d", "#b91c1c")
+st.markdown(f"""<style>
+.stApp, [data-testid="stHeader"] {{background:{BG}; color:{INK};}}
+[data-testid="stSidebar"] {{background:{SIDE};}}
+.stApp :is(h1,h2,h3,p,label,li,summary), [data-testid="stHeader"] * {{color:{INK};}}
+[data-testid="stCaptionContainer"] p {{color:{MUTED};}}
+.stApp [data-baseweb="select"] > div, .stApp [data-baseweb="input"], .stApp input, .stApp button[kind^="secondary"],
+[data-baseweb="popover"] :is(ul,li), [data-testid="stForm"] {{background:{CARD} !important; color:{INK} !important; border-color:{LINE} !important;}}
+.stApp [data-baseweb="tag"] {{background:#4f46e5;}} .stApp [data-baseweb="tag"] * {{color:#fff;}}
+.hero h1 {{font-size:1.9rem; margin:0; padding:0;}} .hero p {{color:{MUTED}; margin:.2rem 0 0;}}
+.kpis {{display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:8px 0 14px;}}
+.kpi {{background:{CARD}; border:1px solid {LINE}; border-top:3px solid #6366f1; border-radius:14px; padding:14px 16px; box-shadow:0 3px 10px rgba(15,23,42,.08);}}
+.kpi span {{display:block; color:{MUTED}; font-size:.85rem;}}
+.kpi b {{display:block; font-size:clamp(1.3rem,2vw,1.8rem); white-space:normal; overflow-wrap:anywhere;}}
+.stApp [data-baseweb="tab-list"] {{flex-wrap:wrap;}}
+.stApp button[data-baseweb="tab"][aria-selected="true"] {{background:rgba(99,102,241,.18); border-radius:8px; padding:0 10px;}}
+.tbl {{overflow:auto; max-height:430px; border:1px solid {LINE}; border-radius:10px; background:{CARD}; margin-bottom:6px;}}
+.tbl table {{width:100%; border-collapse:collapse; font-size:.85rem; color:{INK};}}
+.tbl :is(th,td) {{padding:7px 10px; border-bottom:1px solid {LINE}; white-space:nowrap; text-align:right;}}
+.tbl th {{background:{SIDE};}}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+.stApp, .stApp :is(h1,h2,h3,p,label,input,button,table) {{font-family:'Inter',system-ui,sans-serif;}}
+.block-container {{max-width:1500px; padding:3.5rem 2rem 2rem;}}
+[data-testid="stSidebar"] {{border-right:1px solid {LINE};}}
+[data-testid="stSidebar"] :is([data-testid="stMultiSelect"],[data-testid="stSlider"]) {{background:{CARD}; border:1px solid {LINE}; border-radius:14px; padding:12px 14px;}}
+.stApp button[kind^="secondary"] {{border-radius:10px; font-weight:600;}}
+.stApp button[kind^="secondary"]:hover {{border-color:{BLUE} !important; color:{BLUE} !important;}}
+.hero {{display:flex; gap:14px; align-items:center; background:{CARD}; border:1px solid {LINE}; border-radius:16px; padding:14px 20px;}}
+.logo {{font-size:1.6rem; padding:8px 11px; border-radius:12px; background:linear-gradient(135deg,{BLUE},{PURPLE});}}
+.hero h1 {{font-size:1.5rem; font-weight:700;}} .hero small {{color:{MUTED};}}
+.kpis {{grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px;}}
+@media (max-width:900px) {{.kpis {{grid-template-columns:repeat(2,minmax(0,1fr));}}}}
+@media (max-width:600px) {{.kpis {{grid-template-columns:1fr;}}}}
+.kpi {{border-top:1px solid {LINE}; border-left:4px solid var(--a,{BLUE}); border-radius:16px; padding:16px 18px; box-shadow:0 6px 20px rgba(20,30,70,.07);}}
+.kpi i {{float:right; font-style:normal; font-size:1.15rem; padding:6px 9px; border-radius:10px; background:color-mix(in srgb,var(--a,{BLUE}) 14%,transparent);}}
+.kpi b {{margin:4px 0;}} .kpi small {{color:{MUTED};}}
+.stApp [data-baseweb="tab-list"] {{gap:4px; background:{CARD}; border:1px solid {LINE}; border-radius:14px; padding:6px;}}
+.stApp button[data-baseweb="tab"] {{height:36px; border-radius:10px; padding:0 12px;}}
+.stApp button[data-baseweb="tab"][aria-selected="true"] {{background:{BLUE}; padding:0 12px;}}
+.stApp button[data-baseweb="tab"][aria-selected="true"] p {{color:{BG}; font-weight:600;}}
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {{display:none;}}
+[data-testid="stPlotlyChart"] {{background:{CARD}; border:1px solid {LINE}; border-radius:16px; overflow:hidden; box-shadow:0 6px 20px rgba(20,30,70,.06);}}
+.tbl {{border-radius:14px;}} .tbl th {{color:{MUTED}; font-weight:600;}} .tbl tbody tr:hover {{background:{SIDE};}}
 </style>""", unsafe_allow_html=True)
+
+
+def indian(v, d=0):
+    whole, _, frac = f"{abs(v):.{d}f}".partition(".")
+    if len(whole) > 3:
+        whole = re.sub(r"(\d)(?=(\d\d)+$)", r"\1,", whole[:-3]) + "," + whole[-3:]
+    return ("-" if v < 0 else "") + whole + (f".{frac}" if frac else "")
+
+
+def html_table(obj, hide_index=False, width=None):
+    styled = hasattr(obj, "to_html") and hasattr(obj, "data")
+    frame = obj.data if styled else obj
+    if styled:
+        html = (obj.hide(axis="index") if hide_index else obj).to_html()
+    else:
+        html = frame.to_html(index=not hide_index, border=0)
+    st.markdown('<div class="tbl">' + "".join(line.strip() for line in html.splitlines()) + "</div>",
+                unsafe_allow_html=True)
+    html_table.count += 1
+    st.download_button("Download table (CSV)", frame.to_csv(index=not hide_index),
+                       f"table_{html_table.count}.csv", "text/csv", key=f"table_{html_table.count}")
+
+
+html_table.count = 0
+
 
 
 @st.cache_data(show_spinner="Preparing data (first run only)...")
@@ -66,7 +124,11 @@ def money_short(v):
 def show(fig, title, height=340, y_title=None):
     fig.update_layout(title=dict(text=title, font=dict(size=15)), height=height, margin=dict(l=10, r=10, t=50, b=10),
                       legend=dict(orientation="h", y=-0.18), yaxis_title=y_title, bargap=0.35, barcornerradius=4)
-    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+    fig.update_layout(paper_bgcolor=CARD, plot_bgcolor=CARD, font=dict(color=INK), title_font_color=INK,
+                      legend_font_color=INK, hoverlabel=dict(bgcolor=SIDE, font_color=INK))
+    fig.update_xaxes(gridcolor=LINE, linecolor=LINE, automargin=True)
+    fig.update_yaxes(gridcolor=LINE, zerolinecolor=MUTED, automargin=True)
+    st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
 
 
 def bar(x, y, color, text_format="{:,.0f}", name=None):
@@ -82,12 +144,13 @@ except FileNotFoundError as error:
 
 # ---------------- filters ----------------
 st.sidebar.header("Filters")
+st.sidebar.button("Reset filters", on_click=lambda: [st.session_state.pop(k, None) for k in ("f_city", "f_band", "f_week", "f_group")])
 all_cities = sorted(orders["city"].unique())
-cities = st.sidebar.multiselect("City", all_cities, default=all_cities)
-bands = st.sidebar.multiselect("Hour band (IST)", C.HOUR_BANDS, default=C.HOUR_BANDS)
-weeks = st.sidebar.slider("Week", 1, 16, (9, 16), help="Night delivery launched in week 9 (28 Sep 2026).")
+cities = st.sidebar.multiselect("City", all_cities, default=all_cities, key="f_city")
+bands = st.sidebar.multiselect("Hour band (IST)", C.HOUR_BANDS, default=C.HOUR_BANDS, key="f_band")
+weeks = st.sidebar.slider("Week", 1, 16, (9, 16), key="f_week", help="Night delivery launched in week 9 (28 Sep 2026).")
 groups = st.sidebar.multiselect("Experiment group", list(GROUP_LABELS), default=list(GROUP_LABELS),
-                                format_func=GROUP_LABELS.get,
+                                format_func=GROUP_LABELS.get, key="f_group",
                                 help="Customer's assigned group. In weeks 1-8 this is the group they joined later.")
 
 selected_bands = orders["hour_band"].isin(bands)
@@ -98,29 +161,40 @@ idle_grid = None
 if "00-04" in bands and set(groups) == set(GROUP_LABELS):
     idle_grid = grid[grid["city"].isin(cities) & grid["week"].between(*weeks)]
 
-st.title("Zippto Night Owl")
-st.caption("Are late-night orders making or losing money? Cleaned, delivered orders. "
-           "Night = 00:00 to before 04:00 IST.")
-
+left, right = st.columns([5, 1], vertical_alignment="center")
+period = orders.loc[orders["week"].between(*weeks), "order_date"]
+left.markdown('<div class="hero"><div class="logo">🦉</div><div><h1>Zippto Night Owl</h1>'
+              '<small>Are late-night orders making or losing money? &nbsp;•&nbsp; '
+              f'{period.min():%d %b} to {period.max():%d %b %Y}, weeks {weeks[0]}-{weeks[1]} (IST)</small></div></div>',
+              unsafe_allow_html=True)
+right.toggle("🌙 Dark mode", key="dark")
 if data.empty:
     st.warning("No delivered orders match these filters. Widen the selection in the sidebar.")
     st.stop()
 
 kpi = metrics.summary(data, idle_grid)
 repeat, repeaters, night_customers = metrics.night_repeat_rate(data)
-cols = st.columns(6)
-cols[0].metric("Total orders", f"{kpi['orders']:,}", border=True)
-cols[1].metric("GMV", money_short(kpi["gmv"]), help=f"{rupees(kpi['gmv'], 2)}. Net of refunds: "
-               f"{rupees(kpi['net_gmv'], 2)}", border=True)
-cols[2].metric("Average order value", rupees(kpi["aov"], 2), border=True)
-cols[3].metric("CM per order", rupees(kpi["cm_per_order"], 2), help="Contribution margin per order, "
-               "before refunds", border=True)
-cols[4].metric("Night repeat rate", "n/a" if night_customers == 0 else f"{repeat:.2f}%",
-               help=f"{repeaters:,} of {night_customers:,} night customers ordered twice or more within the selected filters", border=True)
-cols[5].metric("On-time delivery", f"{kpi['on_time_pct']:.2f}%", border=True)
-
-tabs = st.tabs(["Night vs day", "Cities", "Hour bands", "Weekly trends", "Experiment", "Drill-down",
-                "Forecast", "Ask the data", "Data quality"])
+cm = kpi["cm_per_order"]
+cards = [
+    ("Delivered orders", indian(kpi["orders"]), "Delivered orders matching the filters", INK),
+    ("Net GMV", "₹" + indian(kpi["net_gmv"]), "GMV minus refunds. Gross GMV: ₹" + indian(kpi["gmv"]), INK),
+    ("Average order value", "₹" + indian(kpi["aov"], 2), "Gross GMV per order", INK),
+    ("Contribution margin / order", ("-" if cm < 0 else "") + "₹" + indian(abs(cm), 2),
+     "Before refunds. Green is profit, red is loss", BAD if cm < 0 else GOOD),
+    ("Night repeat rate", "n/a" if night_customers == 0 else f"{repeat:.2f}%",
+     f"{repeaters:,} of {night_customers:,} night customers ordered twice or more", INK),
+    ("On-time delivery", f"{kpi['on_time_pct']:.2f}%", "Delivered within the promised minutes", INK)]
+extras = [("📦", BLUE, "Orders in this selection"), ("💰", PURPLE, "After refunds"),
+          ("🧾", TEAL, "Before discounts"), ("⚖️", BAD if cm < 0 else GOOD, "Before refunds"),
+          ("🔁", PURPLE, "Night customers with 2+ orders"), ("⏱️", TEAL, "Within promised time")]
+st.markdown('<div class="kpis">' + "".join(
+    f'<div class="kpi" style="--a:{accent}" title="{tip}"><i>{icon}</i><span>{name}</span>'
+    f'<b style="color:{color}">{value}</b><small>{note}</small></div>'
+    for (name, value, tip, color), (icon, accent, note) in zip(cards, extras)) + "</div>", unsafe_allow_html=True)
+st.sidebar.download_button("Download filtered orders (CSV)", lambda: data.to_csv(index=False),
+                           "filtered_orders.csv", "text/csv")
+tabs = st.tabs(["🌙 Night vs day", "🏙️ Cities", "🕐 Hour bands", "📈 Weekly trends", "🧪 Experiment", "🔍 Drill-down",
+                "🔮 Forecast", "💬 Ask the data", "✅ Data quality"])
 
 # ---------------- night vs day ----------------
 with tabs[0]:
@@ -129,7 +203,8 @@ with tabs[0]:
     for col, field, title, fmt in [(left, "contribution_per_order", "Contribution margin per order (₹)", "{:,.2f}"),
                                    (mid, "gmv_per_order", "Average order value (₹)", "{:,.0f}")]:
         with col:
-            show(go.Figure(bar(by["period"], by[field], [PERIOD_COLORS[p] for p in by["period"]], fmt)), title)
+            show(go.Figure(bar(by["period"], by[field], [(GOOD if v >= 0 else BAD) if field == "contribution_per_order" else PERIOD_COLORS[p]
+                                                  for p, v in zip(by["period"], by[field])], fmt)), title)
     with right:
         on_time = data.groupby("period")["on_time"].mean() * 100
         show(go.Figure(bar(on_time.index, on_time.values, [PERIOD_COLORS[p] for p in on_time.index], "{:.1f}%")),
@@ -145,7 +220,7 @@ with tabs[0]:
     table.index = list(lines)
     as_text = table.astype(object).apply(lambda row: row.map(
         ("{:,.0f}" if row.name == "Orders" else "{:,.2f}").format), axis=1)
-    st.dataframe(as_text, width="stretch")
+    html_table(as_text, width="stretch")
     st.caption("Net revenue = 22% × (GMV − discount) + delivery fee. Contribution = net revenue − rider − "
                "packaging − night store cost.")
 
@@ -161,7 +236,7 @@ with tabs[1]:
         net = data.groupby("city")[["gmv", "refund_amount"]].sum()
         net = (net["gmv"] - net["refund_amount"]).sort_values(ascending=False)
         show(go.Figure(bar(net.index, net.values / 1e5, DAY, "{:,.1f}")), "Net GMV by city (₹ lakh)")
-    st.dataframe(by[["city", "period", "orders", "gmv", "refunds", "contribution", "contribution_per_order"]]
+    html_table(by[["city", "period", "orders", "gmv", "refunds", "contribution", "contribution_per_order"]]
                  .style.format({c: "{:,.0f}" for c in ["orders", "gmv", "refunds", "contribution"]}
                                | {"contribution_per_order": "{:,.2f}"}), hide_index=True, width="stretch")
 
@@ -174,7 +249,7 @@ with tabs[2]:
     with left:
         show(go.Figure(bar(labels, by["orders"], colors)), "Orders by hour band (IST)")
     with right:
-        show(go.Figure(bar(labels, by["contribution_per_order"], colors, "{:,.1f}")),
+        show(go.Figure(bar(labels, by["contribution_per_order"], [GOOD if v >= 0 else BAD for v in by["contribution_per_order"]], "{:,.1f}")),
              "Contribution margin per order (₹)")
     hourly = data.groupby("hour").size().reindex(range(24), fill_value=0)
     show(go.Figure(go.Bar(x=hourly.index, y=hourly.values,
@@ -225,7 +300,7 @@ with tabs[4]:
             decimals = {"Assigned customers": 0, "Night orders": 0, "Night orders per customer": 4}
             summary = pd.DataFrame(rows).astype(object).apply(
                 lambda row: row.map(f"{{:,.{decimals.get(row.name, 2)}f}}".format), axis=1)
-            st.dataframe(summary, width="stretch")
+            html_table(summary, width="stretch")
             left, right = st.columns(2)
             for col, key in [(left, "Night orders per customer"), (right, "CM per customer before store cost (₹)")]:
                 with col:
@@ -236,7 +311,7 @@ with tabs[4]:
                          "Night orders per customer": experiment.compare_means(users, "night_orders"),
                          "Night CM per customer (₹)": experiment.compare_means(users, "night_cm")}
                 st.subheader("Free delivery compared with control")
-                st.dataframe(pd.DataFrame(tests).T[["difference", "ci_low", "ci_high", "lift_pct", "p_value"]]
+                html_table(pd.DataFrame(tests).T[["difference", "ci_low", "ci_high", "lift_pct", "p_value"]]
                              .rename(columns={"difference": "Difference", "ci_low": "95% CI low",
                                               "ci_high": "95% CI high", "lift_pct": "Lift %", "p_value": "p-value"})
                              .style.format("{:,.4f}"), width="stretch")
@@ -265,7 +340,7 @@ with tabs[5]:
     city = st.selectbox("City to inspect", sorted(data["city"].unique()))
     part = data[data["city"] == city]
     stores = metrics.unit_economics(part, ["store_id", "period"])
-    st.dataframe(stores[["store_id", "period", "orders", "contribution", "contribution_per_order"]]
+    html_table(stores[["store_id", "period", "orders", "contribution", "contribution_per_order"]]
                  .style.format({"orders": "{:,.0f}", "contribution": "{:,.0f}", "contribution_per_order": "{:,.2f}"}),
                  hide_index=True, width="stretch")
     store = st.selectbox("Store", sorted(part["store_id"].unique()))
@@ -275,7 +350,7 @@ with tabs[5]:
     detail = detail[detail["order_date"].dt.date == date].sort_values("created_at_ist")
     columns = ["order_id", "created_at_ist", "period", "customer_id", "gmv", "discount", "delivery_fee",
                "net_revenue", "rider_cost", "packaging_cost", "night_store_cost", "contribution", "refund_amount"]
-    st.dataframe(detail[columns], hide_index=True, width="stretch")
+    html_table(detail[columns], hide_index=True, width="stretch")
     st.download_button("Download these orders (CSV)", detail[columns].to_csv(index=False),
                        f"{store}_{date}.csv", "text/csv")
 
@@ -297,10 +372,10 @@ with tabs[6]:
                                     arrayminus=future["forecast_orders"] - future["low"]))])
         fig.update_layout(xaxis=dict(title="Week"), yaxis=dict(rangemode="tozero"))
         show(fig, "Night orders per week")
-        st.dataframe(future, hide_index=True, width="stretch")
+        html_table(future, hide_index=True, width="stretch")
         st.caption(f"Method: {method.lower()} (lowest daily error on a two-week hold-out). Assumes pricing and "
                    "stores stay as they are.")
-        st.dataframe(scores.style.format({c: "{:.2f}" for c in scores.columns[1:]}), hide_index=True)
+        html_table(scores.style.format({c: "{:.2f}" for c in scores.columns[1:]}), hide_index=True)
 
 # ---------------- ask ----------------
 with tabs[7]:
@@ -326,4 +401,18 @@ with tabs[7]:
 # ---------------- quality ----------------
 with tabs[8]:
     st.markdown("Every cleaning step, with row counts, produced by the pipeline.")
-    st.dataframe(log, hide_index=True, width="stretch")
+    hit = log.set_index("issue")["rows_affected"]
+    quality = [("Duplicate rows removed", "Duplicate order rows"), ("UTC timestamps converted", "Mixed UTC and IST timestamps"),
+               ("City values standardised", "Inconsistent city spellings"), ("Test orders removed", "Test orders"),
+               ("Refund rows moved", "Refunds stored as negative rows")]
+    st.markdown('<div class="kpis">' + "".join(
+        f'<div class="kpi" style="--a:{TEAL}"><span>{label}</span><b>{indian(hit[key])}</b><small>rows</small></div>'
+        for label, key in quality if key in hit) + "</div>", unsafe_allow_html=True)
+    fig = go.Figure(go.Bar(y=log["issue"], x=log["rows_affected"], orientation="h", marker_color=TEAL,
+                           text=[indian(v) for v in log["rows_affected"]], textposition="outside", cliponaxis=False))
+    fig.update_layout(yaxis=dict(autorange="reversed"), xaxis=dict(range=[0, log["rows_affected"].max() * 1.18]))
+    show(fig, "Rows affected by each issue", 360)
+    st.subheader("Cleaning process, before and after")
+    html_table(log[["step", "issue", "rows_before", "rows_affected", "rows_after"]], hide_index=True)
+    with st.expander("How each issue was found and fixed"):
+        html_table(log[["issue", "how_identified", "method"]], hide_index=True)
