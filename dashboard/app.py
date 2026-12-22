@@ -11,9 +11,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from zippto import analysis, ask, config as C, experiment, forecast, metrics  # noqa: E402
 
-DAY, NIGHT = BLUE, PURPLE
-PERIOD_COLORS = {"Day": DAY, "Night": NIGHT}
-GROUP_COLORS = {"control": "#6a4ce2", "free_delivery": "#00a888"}
 GROUP_LABELS = {"control": "Control", "free_delivery": "Free delivery"}
 
 st.set_page_config(page_title="Zippto Night Owl", layout="wide")
@@ -21,6 +18,9 @@ DARK = st.session_state.get("dark", False)
 BG, CARD, SIDE, INK, MUTED, LINE = (("#0e1013", "#191c22", "#1f232b", "#f3f5f8", "#99a2b3", "#2a2f39") if DARK
                                     else ("#f4f5fb", "#ffffff", "#f1f2f9", "#1b2140", "#69718c", "#e6e8f2"))
 BLUE, PURPLE, TEAL = ("#2dd4bf", "#3b82f6", "#22d3ee") if DARK else ("#6a55e0", "#22aeb4", "#f0a04b")
+DAY, NIGHT = BLUE, PURPLE
+PERIOD_COLORS = {"Day": DAY, "Night": NIGHT}
+GROUP_COLORS = {"control": "#6a4ce2", "free_delivery": "#00a888"}
 GOOD, BAD = ("#4ade80", "#f87171") if DARK else ("#15803d", "#b91c1c")
 st.markdown(f"""<style>
 .stApp, [data-testid="stHeader"] {{background:{BG}; color:{INK};}}
