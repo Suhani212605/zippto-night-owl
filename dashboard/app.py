@@ -10,12 +10,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from zippto import analysis, ask, config as C, experiment, forecast, metrics  # noqa: E402
 
-DAY, NIGHT = "#2a78d6", "#eb6834"
+DAY, NIGHT = "#6366f1", "#f97316"
 PERIOD_COLORS = {"Day": DAY, "Night": NIGHT}
 GROUP_COLORS = {"control": "#6a4ce2", "free_delivery": "#00a888"}
 GROUP_LABELS = {"control": "Control", "free_delivery": "Free delivery"}
 
 st.set_page_config(page_title="Zippto Night Owl", layout="wide")
+st.markdown("""<style>
+.stApp {background: linear-gradient(180deg,#eef2ff 0%,#fdf4ff 45%,#fff7ed 100%);}
+[data-testid="stSidebar"] {background: linear-gradient(180deg,#e0e7ff,#fae8ff);}
+h1 {background: linear-gradient(90deg,#312e81,#7c3aed,#db2777,#ea580c); color:#fff !important;
+    padding: 1.1rem 1.5rem !important; border-radius: 18px;}
+[data-testid="stMetric"] {border-radius:16px; padding:14px 16px; box-shadow:0 6px 16px rgba(49,46,129,.18);}
+[data-testid="stMetric"] * {color:#fff !important;}
+[data-testid="stColumn"]:nth-of-type(6n+1) [data-testid="stMetric"] {background:#4f46e5;}
+[data-testid="stColumn"]:nth-of-type(6n+2) [data-testid="stMetric"] {background:#7c3aed;}
+[data-testid="stColumn"]:nth-of-type(6n+3) [data-testid="stMetric"] {background:#db2777;}
+[data-testid="stColumn"]:nth-of-type(6n+4) [data-testid="stMetric"] {background:#c2410c;}
+[data-testid="stColumn"]:nth-of-type(6n+5) [data-testid="stMetric"] {background:#0f766e;}
+[data-testid="stColumn"]:nth-of-type(6n) [data-testid="stMetric"] {background:#1d4ed8;}
+button[data-baseweb="tab"] {background:#fff; border-radius:999px; padding:0 14px;}
+button[data-baseweb="tab"][aria-selected="true"] {background:#ede9fe;}
+</style>""", unsafe_allow_html=True)
 
 
 @st.cache_data(show_spinner="Preparing data (first run only)...")
