@@ -20,6 +20,11 @@ st.set_page_config(page_title="Zippto Night Owl", layout="wide")
 
 @st.cache_data(show_spinner="Preparing data (first run only)...")
 def load():
+    # Online hosting starts without data/raw (it is not in GitHub), so fetch it once.
+    if not (Path(__file__).resolve().parents[1] / "data" / "raw" / "orders.csv").exists():
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        import download_data
+        download_data.main()
     needed = ["delivered_orders.parquet", "store_nights.parquet", "cleaning_log.csv"]
     if not all((C.PROCESSED_DIR / f).exists() for f in needed):
         analysis.cleaning.run()
