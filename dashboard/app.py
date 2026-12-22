@@ -11,16 +11,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from zippto import analysis, ask, config as C, experiment, forecast, metrics  # noqa: E402
 
-DAY, NIGHT = "#4169e1", "#7952d6"
+DAY, NIGHT = BLUE, PURPLE
 PERIOD_COLORS = {"Day": DAY, "Night": NIGHT}
 GROUP_COLORS = {"control": "#6a4ce2", "free_delivery": "#00a888"}
 GROUP_LABELS = {"control": "Control", "free_delivery": "Free delivery"}
 
 st.set_page_config(page_title="Zippto Night Owl", layout="wide")
 DARK = st.session_state.get("dark", False)
-BG, CARD, SIDE, INK, MUTED, LINE = (("#0b1020", "#151b30", "#10162a", "#f4f6ff", "#a3adc9", "#27304d") if DARK
-                                    else ("#f5f7fb", "#ffffff", "#eef0fa", "#1a2340", "#5d6785", "#e4e8f2"))
-BLUE, PURPLE, TEAL = ("#38bdf8", "#a78bfa", "#2dd4bf") if DARK else ("#4169e1", "#7952d6", "#0f9d94")
+BG, CARD, SIDE, INK, MUTED, LINE = (("#0e1013", "#191c22", "#1f232b", "#f3f5f8", "#99a2b3", "#2a2f39") if DARK
+                                    else ("#f4f5fb", "#ffffff", "#f1f2f9", "#1b2140", "#69718c", "#e6e8f2"))
+BLUE, PURPLE, TEAL = ("#2dd4bf", "#3b82f6", "#22d3ee") if DARK else ("#6a55e0", "#22aeb4", "#f0a04b")
 GOOD, BAD = ("#4ade80", "#f87171") if DARK else ("#15803d", "#b91c1c")
 st.markdown(f"""<style>
 .stApp, [data-testid="stHeader"] {{background:{BG}; color:{INK};}}
@@ -64,6 +64,20 @@ st.markdown(f"""<style>
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {{display:none;}}
 [data-testid="stPlotlyChart"] {{background:{CARD}; border:1px solid {LINE}; border-radius:16px; overflow:hidden; box-shadow:0 6px 20px rgba(20,30,70,.06);}}
 .tbl {{border-radius:14px;}} .tbl th {{color:{MUTED}; font-weight:600;}} .tbl tbody tr:hover {{background:{SIDE};}}
+.block-container {{max-width:none; padding:3.2rem 2.2rem 2rem;}}
+[data-testid="stSidebar"] {{background:{"#14161b" if DARK else "#1d2440"}; min-width:300px; border:0;}}
+[data-testid="stSidebar"] :is(h2,p,label,span,[data-testid="stWidgetLabel"] *) {{color:#e8ebf7;}}
+[data-testid="stSidebar"] :is([data-testid="stMultiSelect"],[data-testid="stSlider"]) {{background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.10); padding:10px;}}
+[data-testid="stSidebar"] [data-baseweb="select"] > div {{background:rgba(255,255,255,.07) !important; border-color:transparent !important;}}
+[data-testid="stSidebar"] [data-baseweb="tag"] {{max-width:100%; background:{"#0f766e" if DARK else "#6a55e0"};}}
+[data-testid="stSidebar"] [data-baseweb="tag"] span {{max-width:none; color:#fff;}}
+[data-testid="stSidebar"] button[kind^="secondary"] {{background:rgba(255,255,255,.08) !important; border-color:rgba(255,255,255,.15) !important;}}
+.kpis {{gap:18px;}} .kpi {{border:1px solid {LINE}; position:relative;}}
+.kpi i {{float:left; margin-right:10px; padding:3px 7px; font-size:1rem;}}
+.kpi b {{clear:both; padding-top:8px; font-size:clamp(1.5rem,2.2vw,2rem);}}
+.kpi svg {{position:absolute; right:16px; bottom:40px; width:34%; height:38px;}}
+.badge {{display:inline-block; font-size:.75rem; font-weight:600; border-radius:6px; padding:2px 7px; margin-right:6px;}}
+.verdict {{background:{CARD}; border:1px solid {LINE}; border-left:5px solid var(--v); border-radius:14px; padding:14px 18px; margin:4px 0 14px;}}
 </style>""", unsafe_allow_html=True)
 
 
@@ -187,10 +201,60 @@ cards = [
 extras = [("📦", BLUE, "Orders in this selection"), ("💰", PURPLE, "After refunds"),
           ("🧾", TEAL, "Before discounts"), ("⚖️", BAD if cm < 0 else GOOD, "Before refunds"),
           ("🔁", PURPLE, "Night customers with 2+ orders"), ("⏱️", TEAL, "Within promised time")]
-st.markdown('<div class="kpis">' + "".join(
-    f'<div class="kpi" style="--a:{accent}" title="{tip}"><i>{icon}</i><span>{name}</span>'
-    f'<b style="color:{color}">{value}</b><small>{note}</small></div>'
-    for (name, value, tip, color), (icon, accent, note) in zip(cards, extras)) + "</div>", unsafe_allow_html=True)
+shown = sorted(data["week"].unique())
+weekly = [metrics.summary(data[data["week"] == w], None if idle_grid is None else idle_grid[idle_grid["week"] == w])
+          for w in shown]
+
+
+def trend(key, accent):
+    """Mini line chart and change from the previous week, both from the filtered data."""
+    values = [w[key] for w in weekly] if key else []
+    if len(values) < 2:
+        return "", ""
+    low, span = min(values), (max(values) - min(values)) or 1
+    points = " ".join(f"{100 * i / (len(values) - 1):.1f},{34 - 30 * (v - low) / span:.1f}" for i, v in enumerate(values))
+    change = values[-1] - values[-2]
+    if key == "on_time_pct":
+        text = f"{change:+.2f} pp"
+    else:
+        text = f"{100 * change / abs(values[-2]):+.1f}%" if values[-2] else "n/a"
+    color = GOOD if change >= 0 else BAD
+    return (f'<svg viewBox="0 0 100 36" preserveAspectRatio="none"><polyline points="{points}" fill="none" '
+            f'stroke="{accent}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>',
+            f'<span class="badge" style="color:{color};background:color-mix(in srgb,{color} 14%,transparent)">{text}</span>')
+
+
+html = ""
+for (name, value, tip, color), (icon, accent, note), key in zip(
+        cards, extras, ["orders", "net_gmv", "aov", "cm_per_order", None, "on_time_pct"]):
+    line, badge = trend(key, accent)
+    html += (f'<div class="kpi" style="--a:{accent}" title="{tip}"><i>{icon}</i><span>{name}</span>'
+             f'<b style="color:{color}">{value}</b>{badge}<small>{"vs previous week" if badge else note}</small>{line}</div>')
+st.markdown(f'<div class="kpis">{html}</div>', unsafe_allow_html=True)
+
+# ---------------- overview ----------------
+split = metrics.unit_economics(data, "period").set_index("period")
+if "Night" in split.index:
+    night_cm = split.loc["Night", "contribution_per_order"]
+    total = split.loc["Night", "contribution"]
+    word, tone = ("losing", BAD) if night_cm < 0 else ("making", GOOD)
+    st.markdown(f'<div class="verdict" style="--v:{tone}"><b>Night delivery is {word} money</b> in this selection: '
+                f'₹{indian(night_cm, 2)} per order, ₹{indian(total)} in total (before refunds).</div>',
+                unsafe_allow_html=True)
+left, right = st.columns([2.2, 1])
+with left:
+    by_week = metrics.unit_economics(data, ["week", "period"])
+    fig = go.Figure([go.Scatter(x=p["week"], y=p["contribution_per_order"], name=n, mode="lines+markers",
+                                fill="tozeroy", line=dict(color=PERIOD_COLORS[n], width=3, shape="spline", smoothing=0.5))
+                     for n, p in by_week.groupby("period")])
+    fig.update_layout(hovermode="x unified", xaxis=dict(dtick=1, title="Week"))
+    show(fig, "Profit trend: contribution margin per order (₹)", 360)
+with right:
+    fig = go.Figure(go.Pie(labels=split.index, values=split["orders"], hole=0.7, sort=False, textinfo="percent",
+                           marker=dict(colors=[PERIOD_COLORS[n] for n in split.index], line=dict(color=CARD, width=3))))
+    fig.add_annotation(text=f"<b>{indian(kpi['orders'])}</b><br>orders", showarrow=False, font=dict(size=17))
+    show(fig, "Day and night order mix", 360)
+st.subheader("Detailed analysis")
 st.sidebar.download_button("Download filtered orders (CSV)", lambda: data.to_csv(index=False),
                            "filtered_orders.csv", "text/csv")
 tabs = st.tabs(["🌙 Night vs day", "🏙️ Cities", "🕐 Hour bands", "📈 Weekly trends", "🧪 Experiment", "🔍 Drill-down",
